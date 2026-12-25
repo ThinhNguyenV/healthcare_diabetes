@@ -1,91 +1,98 @@
 # Báo Cáo Dự Án Phân Tích Dữ Liệu Y Tế
 
-## Dự Đoán Nguy Cơ Tái Nhập Viện Của Bệnh Nhân Tiểu Đường
+## Dự Đoán Nguy Cơ Tái Nhập Viện Trong 30 Ngày Của Bệnh Nhân Tiểu Đường
 
 ---
 
 ## 1. Tóm Tắt Điều Hành (Executive Summary)
 
-Dự án này nhằm mục đích xây dựng một mô hình phân loại để dự đoán nguy cơ **tái nhập viện trong vòng 30 ngày** của bệnh nhân tiểu đường. Bản cập nhật này tập trung vào việc **cải thiện hiệu suất mô hình** bằng cách áp dụng kỹ thuật **SMOTE** để xử lý mất cân bằng dữ liệu và **so sánh bốn thuật toán Machine Learning** khác nhau.
+Dự án xây dựng hệ thống dự báo nguy cơ **tái nhập viện trong vòng 30 ngày** của bệnh nhân tiểu đường dựa trên bộ dữ liệu **UCI Diabetes 130-US Hospitals (101,766 hồ sơ)** và đánh giá hiệu quả kinh tế của các chiến lược can thiệp lâm sàng.
 
-**Kết quả chính (Cập nhật):**
-*   **Xử lý Mất Cân Bằng:** Việc áp dụng SMOTE đã giúp các mô hình có khả năng nhận diện các trường hợp tái nhập viện (Recall) tốt hơn đáng kể so với mô hình ban đầu (Recall tăng từ 0.00 lên khoảng 0.31 - 0.43).
-*   **Mô hình Tốt nhất:** Mô hình **LightGBM** cho kết quả ROC AUC tốt nhất (0.5467), trong khi **Logistic Regression** cho Recall cao nhất (0.4320).
-*   **Kết luận:** Mặc dù hiệu suất đã được cải thiện, khả năng dự đoán vẫn còn thấp (ROC AUC ~0.54), cho thấy sự phức tạp của bài toán và cần Feature Engineering chuyên sâu hơn (ví dụ: mã hóa ICD-9).
-
----
-
-## 2. Giới Thiệu
-
-(Nội dung giữ nguyên: Tầm quan trọng của việc dự đoán tái nhập viện sớm.)
+**Những nâng cấp chính trong phiên bản mới:**
+*   **Làm sạch chuẩn lâm sàng & Feature Engineering chuyên sâu:** Loại bỏ các ca tử vong/hospice (`discharge_disposition_id` 11, 13, 14, 19, 20, 21), giữ lại `99,340` hồ sơ hợp lệ; mã hóa chẩn đoán **ICD-9** (`diag_1`, `diag_2`, `diag_3`) thành 9 nhóm bệnh lý; bổ sung thông tin nơi xuất viện, nguồn nhập viện, 21 loại thuốc tiểu đường, xét nghiệm HbA1c/Glucose và các chỉ số sử dụng dịch vụ y tế (`inpatient_ratio`, `service_utilization_score`, `labs_per_day`, `meds_per_day`).
+*   **Khắc phục nhược điểm của SMOTE + LabelEncoder:** Chuyển sang `Pipeline` chuẩn (`StandardScaler` + `OneHotEncoder`), kết hợp **Cost-Sensitive Learning** (`class_weight='balanced'` / `scale_pos_weight`), đánh giá bằng **5-Fold Stratified Cross-Validation** và **tối ưu ngưỡng quyết định (Threshold Tuning)** trên out-of-fold predictions (không rò rỉ dữ liệu).
+*   **Cải thiện vượt bậc về hiệu suất:**
+    *   **ROC AUC** tăng từ **0.5467** lên **0.6766** (+0.130) với **XGBoost** (LightGBM đạt **0.6751** và **PR AUC cao nhất 0.2320**).
+    *   **F1-Score** tăng từ **0.1897** lên **0.2886** (+52%), **Precision** tăng từ **0.1367** lên **0.2211** (+62%).
+*   **Phân tích Chi phí - Lợi ích gắn với mô hình (Model-Driven CBA):** Thay vì giả định ngẫu nhiên, mô hình LightGBM giúp khoanh vùng **Top 20% bệnh nhân rủi ro cao nhất** và bắt đúng **38.49% tổng số ca tái nhập viện** (**Lift = 1.92x**), nâng **ROI của Gói Chăm sóc Chuyển tiếp lên 228.80%** (lợi nhuận ròng **\$915,180/năm** trên quy mô 10,000 bệnh nhân).
 
 ---
 
-## 3. Dữ Liệu và Phương Pháp Luận
+## 2. Dữ Liệu và Phương Pháp Luận
 
-### 3.1. Nguồn Dữ Liệu
+### 2.1. Làm Sạch Dữ Liệu Chuẩn Lâm Sàng
+*   Loại bỏ `2,426` bản ghi thuộc nhóm bệnh nhân đã tử vong hoặc chuyển chăm sóc giảm nhẹ (hospice) và giới tính `Unknown/Invalid`, còn lại **`99,340` bản ghi** với tỷ lệ tái nhập viện `<30 ngày` là **11.39%**.
+*   Loại bỏ các cột thiếu gần như toàn bộ hoặc không có phương sai (`weight`, `payer_code`, `examide`, `citoglipton`).
+*   Giữ lại giá trị thiếu mang ý nghĩa lâm sàng (`A1Cresult = 'None'`, `max_glu_serum = 'None'`, `medical_specialty_group = 'Missing'`, `race = 'Unknown'`).
 
-(Nội dung giữ nguyên: Dữ liệu từ UCI Machine Learning Repository [1].)
-
-### 3.2. Làm Sạch và Tiền Xử Lý Dữ Liệu
-
-(Nội dung giữ nguyên: Xử lý giá trị thiếu, tạo biến mục tiêu nhị phân.)
-
-### 3.3. Phân Tích Khám Phá Dữ Liệu (EDA)
-
-(Nội dung giữ nguyên: Phân phối biến mục tiêu, tương quan, Age và HbA1c. Các biểu đồ: `eda_readmission_dist.png`, `viz_correlation_matrix.png`, `eda_age_readmission.png`, `viz_a1c_readmission.png`.)
+### 2.2. Feature Engineering
+Tổng cộng `41` đặc trưng (`25` biến số và `16` biến phân loại) được đưa vào mô hình, nổi bật gồm:
+*   **Nhóm bệnh ICD-9:** Phân nhóm `diag_1`, `diag_2`, `diag_3` thành `Circulatory`, `Respiratory`, `Digestive`, `Diabetes`, `Injury`, `Musculoskeletal`, `Genitourinary`, `Neoplasms`, `Other`.
+*   **Lịch sử sử dụng dịch vụ y tế:** `total_visits`, `inpatient_ratio`, `service_utilization_score` (`outpatient + 2*emergency + 3*inpatient`), `has_prior_inpatient`.
+*   **Hình thức xuất/nhập viện:** `discharge_disposition_id`, `discharge_group`, `discharge_home`, `admission_type_group`, `admission_source_group`.
+*   **Cường độ điều trị & Thuốc:** `labs_per_day`, `meds_per_day`, `procedures_per_day`, `num_meds_active`, `num_meds_changed`, `insulin_changed`, `a1c_abnormal`, `glu_abnormal`.
 
 ---
 
-## 4. Xây Dựng và So Sánh Mô Hình Dự Báo (Cập Nhật)
+## 3. Xây Dựng và So Sánh Mô Hình Dự Báo
 
-### 4.1. Xử Lý Mất Cân Bằng Dữ Liệu
-
-Do sự mất cân bằng nghiêm trọng của biến mục tiêu (chỉ 11.3% trường hợp tái nhập viện), kỹ thuật **SMOTE (Synthetic Minority Over-sampling Technique)** đã được áp dụng trên tập huấn luyện để tạo ra các mẫu tổng hợp cho lớp thiểu số, giúp cân bằng lại dữ liệu.
-
-### 4.2. So Sánh Hiệu Suất Mô Hình
-
-Bốn mô hình phân loại đã được huấn luyện trên tập dữ liệu đã được cân bằng bằng SMOTE: **Logistic Regression**, **Random Forest**, **XGBoost**, và **LightGBM**.
+Bốn mô hình được huấn luyện trong `sklearn.pipeline.Pipeline` (tránh data leakage), đánh giá qua **5-Fold Stratified CV** và kiểm thử trên tập Holdout Test (20%):
 
 **Bảng 1: So sánh Hiệu suất Mô hình trên Tập Kiểm tra**
 
-| Mô hình | Precision | Recall | F1-Score | ROC AUC |
-| :--- | :--- | :--- | :--- | :--- |
-| Logistic Regression | 0.1285 | **0.4320** | **0.1981** | 0.5420 |
-| Random Forest | 0.1323 | 0.3177 | 0.1868 | 0.5382 |
-| XGBoost | 0.1351 | 0.3136 | 0.1888 | 0.5428 |
-| **LightGBM** | **0.1367** | 0.3100 | 0.1897 | **0.5467** |
+| Mô hình | CV ROC AUC | Test ROC AUC | PR AUC | Ngưỡng tối ưu | Precision | Recall | F1-Score |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **XGBoost** | **0.6727** | **0.6766** | 0.2288 | 0.5410 | 0.2101 | 0.4609 | **0.2886** |
+| Random Forest | 0.6703 | 0.6753 | 0.2280 | 0.5283 | 0.1964 | 0.4971 | 0.2815 |
+| **LightGBM** | 0.6723 | 0.6751 | **0.2320** | 0.5702 | **0.2211** | 0.3818 | 0.2801 |
+| Logistic Regression | 0.6628 | 0.6704 | 0.2196 | 0.5237 | 0.1937 | **0.5064** | 0.2802 |
 
-*Lưu ý: Precision thấp do mô hình dự đoán nhiều trường hợp tái nhập viện hơn sau khi áp dụng SMOTE, nhưng tỷ lệ dự đoán đúng trong số đó vẫn thấp.*
+**Nhận xét:**
+*   **XGBoost** dẫn đầu về **ROC AUC (0.6766)** và **F1-Score (0.2886)**, trong khi **LightGBM** đạt **PR AUC (0.2320)** và **Precision (0.2211)** cao nhất — đặc biệt hiệu quả khi xếp hạng nhóm bệnh nhân nguy cơ cao nhất (Top 10%–20%).
+*   **Logistic Regression** đạt **Recall cao nhất (0.5064)** nhưng Precision thấp hơn, phù hợp nếu cần sàng lọc diện rộng.
+*   Điểm CV ROC AUC (`~0.672`) sát với Test ROC AUC (`~0.676`) chứng tỏ mô hình tổng quát hóa tốt, không bị overfitting.
 
-**Phân tích Kết quả:**
-*   **Recall (Độ nhạy):** Mô hình **Logistic Regression** cho Recall cao nhất (0.4320), nghĩa là nó nhận diện được 43.20% các trường hợp tái nhập viện thực tế. Đây là một cải thiện lớn so với Recall 0.00 của mô hình Random Forest ban đầu.
-*   **ROC AUC:** Mô hình **LightGBM** có khả năng phân loại tốt nhất với ROC AUC là 0.5467. Tuy nhiên, giá trị này vẫn gần với 0.5 (ngẫu nhiên), cho thấy mô hình vẫn chưa thực sự mạnh mẽ.
-
-#### Biểu đồ So sánh ROC Curve
-
-Biểu đồ dưới đây minh họa khả năng phân loại của các mô hình, cho thấy tất cả các mô hình đều có đường cong gần sát với đường chéo (ngẫu nhiên).
+#### Biểu đồ So sánh ROC Curve & Precision-Recall Curve
 
 ![So sánh ROC Curve giữa các mô hình](figures/viz_model_comparison_roc.png)
 
+![So sánh Precision-Recall Curve giữa các mô hình](figures/viz_model_comparison_pr.png)
+
 ---
 
-## 5. Kết Luận và Khuyến Nghị
+## 4. Yếu Tố Nguy Cơ Quan Trọng Nhất (Feature Importance)
 
-### 5.1. Kết Luận
+Phân tích LightGBM Gain (tổng hợp theo nhóm đặc trưng) chỉ ra các yếu tố lâm sàng quyết định nguy cơ tái nhập viện `<30 ngày`:
 
-Việc áp dụng SMOTE và so sánh nhiều mô hình đã giúp dự án đạt được mục tiêu nâng cao khả năng nhận diện các trường hợp tái nhập viện sớm. Mô hình **LightGBM** là mô hình tốt nhất dựa trên chỉ số ROC AUC. Tuy nhiên, hiệu suất tổng thể vẫn còn hạn chế.
+1.  **`inpatient_ratio` (11.82% Gain)** & **`number_inpatient` (7.99%)**: Lịch sử nhập viện nội trú trước đó là yếu tố dự báo mạnh nhất.
+2.  **`discharge_disposition_id` (7.66%)** & **`discharge_home` (6.17%)**: Nơi bệnh nhân được chuyển tới sau khi xuất viện (về nhà, trung tâm phục hồi chức năng, viện dưỡng lão hay chăm sóc tại nhà) ảnh hưởng trực tiếp tới rủi ro tái nhập viện.
+3.  **`service_utilization_score` (7.27%)**: Mức độ sử dụng tổng hợp các dịch vụ cấp cứu/nội trú/ngoại trú.
+4.  **`diag_1_group` (4.91%)**: Nhóm bệnh chẩn đoán chính theo mã ICD-9.
+5.  **`labs_per_day` (4.89%)** & **`meds_per_day` (4.89%)**: Cường độ xét nghiệm và sử dụng thuốc mỗi ngày nằm viện.
 
-### 5.2. Khuyến Nghị
+![Top 15 Feature Importance theo Gain](figures/lgbm_importance_gain.png)
 
-Để đạt được hiệu suất dự đoán ở cấp độ chuyên nghiệp hơn, cần tập trung vào:
+---
 
-1.  **Feature Engineering Chuyên sâu:** Đây là bước quan trọng nhất. Cần mã hóa các biến chẩn đoán ICD-9 (`diag_1`, `diag_2`, `diag_3`) thành các nhóm bệnh lý có ý nghĩa lâm sàng.
-2.  **Tối ưu hóa Siêu Tham số:** Sử dụng các kỹ thuật như Grid Search hoặc Bayesian Optimization để tinh chỉnh các tham số của LightGBM và XGBoost.
-3.  **Sử dụng Metric Phù hợp:** Trong y tế, **Recall** (để không bỏ sót bệnh nhân có nguy cơ) và **F1-Score** (cân bằng giữa Precision và Recall) thường quan trọng hơn Accuracy.
+## 5. Phân Tích Chi Phí - Lợi Ích Gắn Với Mô Hình (Model-Driven CBA)
+
+Dựa trên phân vị rủi ro thực tế từ mô hình **LightGBM** trên tập kiểm tra (quy mô `10,000` bệnh nhân/năm, tỷ lệ tái nhập viện thực tế `11.39%`, chi phí trung bình `\$12,000/ca`):
+
+| Chiến lược | Tỷ lệ can thiệp | Bắt đúng ca tái nhập viện | Lift | Tổng chi phí | Số ca giảm được | Lợi nhuận ròng | ROI |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Gói Chăm sóc Chuyển tiếp (Top 20% LightGBM)** | **20%** | **38.49%** | **1.92x** | \$400,000 | **109.6** | **\$915,180** | **228.80%** |
+| Quản lý ca bệnh Chuyên sâu (Top 10% LightGBM) | 10% | 24.30% | 2.43x | \$500,000 | 83.1 | \$496,577 | 99.32% |
+| Tối ưu quy trình xuất viện (100% Bệnh nhân) | 100% | 100.00% | 1.00x | \$500,000 | 57.0 | \$183,411 | 36.68% |
+| Can thiệp Diện rộng (Top 40% LightGBM) | 40% | 62.31% | 1.56x | \$1,200,000 | 127.7 | \$332,917 | 27.74% |
+
+![Biểu đồ Cumulative Gains và Lift](figures/viz_lift_gains_chart.png)
+
+**Khuyến nghị triển khai:**
+*   Ưu tiên triển khai **Gói Chăm sóc Chuyển tiếp cho Top 20% bệnh nhân rủi ro cao nhất** do mô hình đề xuất (đạt ROI cao nhất **228.80%**, tiết kiệm ròng **\$915,180/năm**).
+*   Kết hợp theo dõi sát các bệnh nhân có tiền sử nhập viện nhiều lần (`number_inpatient >= 2`) và bệnh nhân xuất viện tới cơ sở phục hồi chức năng/SNF.
 
 ---
 
 ## Tài liệu tham khảo
 
-[1] Clore, J., Cios, K., DeShazo, J., & Strack, B. (2014). Diabetes 130-US Hospitals for Years 1999-2008 \[Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5230J.
+[1] Clore, J., Cios, K., DeShazo, J., & Strack, B. (2014). *Diabetes 130-US Hospitals for Years 1999-2008* [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5230J.

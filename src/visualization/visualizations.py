@@ -5,7 +5,7 @@ import numpy as np
 
 def create_visualizations():
     print("Đang tạo các trực quan hóa chuyên sâu...")
-    df = pd.read_csv('data/processed/diabetes_cleaned.csv')
+    df = pd.read_csv('data/processed/diabetes_cleaned.csv', low_memory=False)
     
     # Style
     sns.set_theme(style="whitegrid")
@@ -29,18 +29,18 @@ def create_visualizations():
     plt.close()
     
     # 3. Phân tích HbA1c Result và Readmission
-    # Lưu ý: A1Cresult có nhiều giá trị thiếu, chỉ lấy các giá trị có sẵn
-    a1c_df = df[df['A1Cresult'].notnull()]
+    a1c_order = ['None', 'Norm', '>7', '>8']
     plt.figure(figsize=(10, 6))
-    sns.pointplot(x='A1Cresult', y='readmitted_binary', data=a1c_df, linestyles='none')
+    sns.pointplot(x='A1Cresult', y='readmitted_binary', data=df, order=a1c_order, linestyles='none')
     plt.title('Mối liên hệ giữa kết quả HbA1c và Tỷ lệ tái nhập viện')
-    plt.savefig('reports/figures/viz_a1c_readmission.png')
+    plt.tight_layout()
+    plt.savefig('reports/figures/viz_a1c_readmission.png', dpi=150)
     plt.close()
     
     # 4. Thời gian nằm viện vs Số lượng xét nghiệm (Lab Procedures)
     plt.figure(figsize=(10, 6))
     sns.scatterplot(x='num_lab_procedures', y='time_in_hospital', hue='readmitted_binary', 
-                    data=df.sample(2000), alpha=0.5)
+                    data=df.sample(2000, random_state=42), alpha=0.5)
     plt.title('Thời gian nằm viện vs Số lượng xét nghiệm (Mẫu 2000 bản ghi)')
     plt.savefig('reports/figures/viz_lab_vs_time.png')
     plt.close()

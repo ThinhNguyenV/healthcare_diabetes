@@ -1,53 +1,53 @@
 # Dự Án Phân Tích Y Tế: Dự Đoán Nguy Cơ Tái Nhập Viện
 
-Dự án thực hành Phân tích Dữ liệu (Data Analyst), tập trung vào việc dự đoán nguy cơ tái nhập viện trong vòng 30 ngày của bệnh nhân tiểu đường.
+Dự án Phân tích Dữ liệu & Machine Learning (Healthcare Analytics), tập trung vào dự đoán nguy cơ **tái nhập viện trong vòng 30 ngày** của bệnh nhân tiểu đường trên bộ dữ liệu **UCI Diabetes 130-US Hospitals**.
 
 ## Mục tiêu Dự án
-1.  Làm sạch và khám phá bộ dữ liệu y tế phức tạp (UCI Diabetes 130-US Hospitals).
-2.  Xây dựng và so sánh hiệu suất của nhiều mô hình Machine Learning (Logistic Regression, Random Forest, XGBoost, LightGBM) sau khi áp dụng kỹ thuật cân bằng dữ liệu SMOTE.
-3.  Xác định các yếu tố nguy cơ quan trọng nhất (Feature Importance) và phân tích ý nghĩa lâm sàng.
-4.  Đề xuất các chiến lược can thiệp y tế dựa trên phân tích Chi phí - Lợi ích (Cost-Benefit Analysis).
+1.  Làm sạch chuẩn lâm sàng (loại bỏ ca tử vong/hospice) và thực hiện **Feature Engineering** chuyên sâu (nhóm mã bệnh ICD-9, lịch sử sử dụng dịch vụ y tế, nơi xuất viện, cường độ dùng thuốc/xét nghiệm).
+2.  Xây dựng `Pipeline` chống rò rỉ dữ liệu và so sánh 4 mô hình (**Logistic Regression, Random Forest, XGBoost, LightGBM**) với **Cost-Sensitive Learning**, **5-Fold Stratified CV** và **Threshold Tuning**.
+3.  Phân tích **Feature Importance** để xác định các yếu tố nguy cơ lâm sàng cốt lõi.
+4.  Thực hiện **Model-Driven Cost-Benefit Analysis (CBA)** dựa trên Lift thực tế của mô hình để đề xuất chiến lược can thiệp tối ưu.
 
 ## Cấu trúc Thư mục
 
 ```text
-healthcare_diabetes_project/
+healthcare_diabetes/
 ├── data/
 │   ├── raw/                # Dữ liệu thô (diabetes_data_raw.csv)
-│   └── processed/          # Dữ liệu đã làm sạch và kết quả phân tích (diabetes_cleaned.csv, cba_results.csv)
-├── models/                 # Các mô hình đã huấn luyện (.pkl)
+│   └── processed/          # Dữ liệu đã làm sạch & kết quả (diabetes_cleaned.csv, model_comparison_results.csv, test_predictions.csv, cba_results.csv)
+├── models/                 # Các Pipeline mô hình đã huấn luyện (.pkl)
 ├── reports/
 │   ├── Bao_cao_Phan_tich.md# Báo cáo phân tích chi tiết
 │   └── figures/            # Các biểu đồ trực quan hóa (.png)
 ├── src/                    # Mã nguồn Python
-│   ├── data_prep/          # Scripts tải và làm sạch dữ liệu
-│   ├── models/             # Scripts huấn luyện và so sánh mô hình
-│   └── visualization/      # Scripts tạo biểu đồ
+│   ├── data_prep/          # Scripts tải, làm sạch dữ liệu & Feature Engineering
+│   ├── models/             # Scripts huấn luyện, đánh giá CV, Feature Importance & CBA
+│   └── visualization/      # Scripts tạo biểu đồ EDA, ROC/PR Curve & Lift
 ├── requirements.txt        # Danh sách thư viện phụ thuộc
 └── README.md               # File này
 ```
 
 ## Hướng dẫn Thực thi
 
-Để chạy lại dự án, bạn cần cài đặt các thư viện cần thiết và thực hiện các bước sau (trong môi trường ảo đã được thiết lập):
+Để chạy lại toàn bộ dự án trong môi trường ảo:
 
 0.  **Cài đặt thư viện:**
     ```bash
     pip install -r requirements.txt
     ```
-1.  **Tải dữ liệu:**
+1.  **Tải dữ liệu (nếu chưa có dữ liệu thô):**
     ```bash
     python src/data_prep/download_data.py
     ```
-2.  **Làm sạch và EDA:**
+2.  **Làm sạch, EDA và Feature Engineering:**
     ```bash
     python src/data_prep/eda_and_cleaning.py
     ```
-3.  **Huấn luyện và So sánh Mô hình (Bao gồm SMOTE):**
+3.  **Huấn luyện, 5-Fold CV, Threshold Tuning và So sánh Mô hình:**
     ```bash
     python src/models/compare_models.py
     ```
-4.  **Phân tích Feature Importance và CBA:**
+4.  **Phân tích Feature Importance và Model-Driven CBA:**
     ```bash
     python src/models/analyze_lgbm_importance.py
     python src/models/cba_analysis.py
@@ -60,6 +60,9 @@ healthcare_diabetes_project/
     ```
 
 ## Kết quả Chính
-*   **Mô hình tốt nhất:** LightGBM (ROC AUC 0.5467)
-*   **Yếu tố nguy cơ hàng đầu:** Thay đổi đơn thuốc (`change`) và việc sử dụng thuốc tiểu đường (`diabetesMed`).
-*   **Chiến lược kinh tế nhất:** "Gói Chăm sóc Chuyển tiếp" (ROI 69.5%).
+*   **Hiệu suất mô hình (cải thiện mạnh so với baseline ROC AUC 0.5467):**
+    *   **XGBoost:** ROC AUC **0.6766** | F1-Score **0.2886** (tốt nhất về ROC AUC & F1)
+    *   **LightGBM:** ROC AUC **0.6751** | PR AUC **0.2320** | Precision **0.2211** (tốt nhất về PR AUC & xếp hạng rủi ro)
+    *   **Logistic Regression:** ROC AUC **0.6704** | Recall **0.5064** (cao nhất về độ nhạy)
+*   **Yếu tố nguy cơ hàng đầu:** Tỷ lệ/số lần nhập viện trước đó (`inpatient_ratio`, `number_inpatient`), hình thức xuất viện (`discharge_disposition_id`, `discharge_home`), điểm sử dụng dịch vụ y tế (`service_utilization_score`) và nhóm bệnh chính ICD-9 (`diag_1_group`).
+*   **Chiến lược kinh tế tối ưu:** **"Gói Chăm sóc Chuyển tiếp (Top 20% LightGBM)"** — bắt đúng **38.49%** ca tái nhập viện (**Lift 1.92x**), đạt **ROI 228.80%** (lợi nhuận ròng **\$915,180/năm** trên quy mô 10,000 bệnh nhân).
