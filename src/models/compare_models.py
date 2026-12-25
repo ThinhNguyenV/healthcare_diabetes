@@ -81,7 +81,7 @@ def compare_models():
     plt.ylim(0, 1)
     plt.legend(bbox_to_anchor=(1.05, 1), loc='upper left')
     plt.tight_layout()
-    plt.savefig('model_comparison_metrics.png')
+    plt.savefig('reports/figures/model_comparison_metrics.png')
     plt.close()
     
     results_df.to_csv('data/processed/model_comparison_results.csv', index=False)

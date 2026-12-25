@@ -23,13 +23,18 @@ healthcare_diabetes_project/
 │   ├── data_prep/          # Scripts tải và làm sạch dữ liệu
 │   ├── models/             # Scripts huấn luyện và so sánh mô hình
 │   └── visualization/      # Scripts tạo biểu đồ
+├── requirements.txt        # Danh sách thư viện phụ thuộc
 └── README.md               # File này
 ```
 
 ## Hướng dẫn Thực thi
 
-Để chạy lại dự án, bạn cần thực hiện các bước sau (trong môi trường ảo đã được thiết lập):
+Để chạy lại dự án, bạn cần cài đặt các thư viện cần thiết và thực hiện các bước sau (trong môi trường ảo đã được thiết lập):
 
+0.  **Cài đặt thư viện:**
+    ```bash
+    pip install -r requirements.txt
+    ```
 1.  **Tải dữ liệu:**
     ```bash
     python src/data_prep/download_data.py
@@ -55,6 +60,6 @@ healthcare_diabetes_project/
     ```
 
 ## Kết quả Chính
-*   **Mô hình tốt nhất:** LightGBM (ROC AUC 0.5451)
+*   **Mô hình tốt nhất:** LightGBM (ROC AUC 0.5467)
 *   **Yếu tố nguy cơ hàng đầu:** Thay đổi đơn thuốc (`change`) và việc sử dụng thuốc tiểu đường (`diabetesMed`).
 *   **Chiến lược kinh tế nhất:** "Gói Chăm sóc Chuyển tiếp" (ROI 69.5%).

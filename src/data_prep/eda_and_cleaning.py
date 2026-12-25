@@ -32,10 +32,11 @@ def perform_eda():
     df['readmitted_binary'] = df['readmitted'].apply(lambda x: 1 if x == '<30' else 0)
     
     # 4. Phân tích phân phối biến mục tiêu
+    os.makedirs('reports/figures', exist_ok=True)
     plt.figure(figsize=(8, 6))
     sns.countplot(x='readmitted_binary', data=df)
     plt.title('Phân phối Tái nhập viện (1: <30 ngày, 0: Ngược lại)')
-    plt.savefig('eda_readmission_dist.png')
+    plt.savefig('reports/figures/eda_readmission_dist.png')
     plt.close()
     
     # 5. Phân tích mối quan hệ giữa Age và Readmission
@@ -43,14 +44,14 @@ def perform_eda():
     sns.countplot(x='age', hue='readmitted_binary', data=df)
     plt.title('Tái nhập viện theo độ tuổi')
     plt.xticks(rotation=45)
-    plt.savefig('eda_age_readmission.png')
+    plt.savefig('reports/figures/eda_age_readmission.png')
     plt.close()
     
     # 6. Phân tích số lượng thuốc và thời gian nằm viện
     plt.figure(figsize=(10, 6))
     sns.boxplot(x='readmitted_binary', y='num_medications', data=df)
     plt.title('Số lượng thuốc vs Tái nhập viện')
-    plt.savefig('eda_meds_readmission.png')
+    plt.savefig('reports/figures/eda_meds_readmission.png')
     plt.close()
     
     # 7. Lưu dữ liệu đã làm sạch
